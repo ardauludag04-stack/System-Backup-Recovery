@@ -63,7 +63,7 @@ project.lock.json
 project.fragment.lock.json
 artifacts/
 
-# ASP.NET Scaffolding
+# ASP.NET Scaffoldingcd SystemBackupRecovery
 ScaffoldingReadMe.txt
 
 # StyleCop
@@ -361,3 +361,25 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# SystemBackupRecovery build outputs
+out/
+.vs/
+x64/
+Debug/
+Release/
+build/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# Compiled binaries and debug files
+*.exe
+*.dll
+*.obj
+*.pdb
+*.ilk
+*.lib
+*.exp
+*.tlog/
+
