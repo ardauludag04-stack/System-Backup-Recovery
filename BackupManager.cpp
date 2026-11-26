@@ -1,5 +1,6 @@
 #include "BackupManager.h"
 #include "FileScanner.h"
+#include "src/concurrency/ConcurrencyManager.h"
 
 #include <iostream>
 #include <exception>
@@ -11,6 +12,7 @@
 #include <utility>
 #include <fstream>
 #include <chrono>
+#include <limits>
 
 using namespace std;
 
@@ -303,5 +305,35 @@ namespace Backup
             log("Concurrent backup error: ", e.what());
             return false;
         }
+    }
+
+    bool BackupManager::createBackupConcurrent(const filesystem::path& source,
+        const filesystem::path& destination, bool incremental, size_t workers,
+        Scheduling::Policy policy)
+    {
+        try
+        {
+            if (!filesystem::is_directory(source) || pathsOverlap(source, destination)) return false;
+            filesystem::create_directories(destination);
+            vector<Concurrency::Task> tasks;
+            uint64_t sequence = 0;
+            FileScanner::scan(source, [&](const filesystem::path& file)
+            {
+                const auto relative = filesystem::relative(file, source);
+                const auto target = destination / relative;
+                const auto fileSize = filesystem::file_size(file);
+                const auto priority = static_cast<int>(min<uintmax_t>(fileSize, static_cast<uintmax_t>(numeric_limits<int>::max())));
+                tasks.push_back({{sequence++, priority}, [file, target, incremental]
+                {
+                    filesystem::create_directories(target.parent_path());
+                    bool copy = !incremental || !filesystem::exists(target);
+                    if (!copy) copy = filesystem::file_size(file) != filesystem::file_size(target)
+                        || filesystem::last_write_time(file) != filesystem::last_write_time(target);
+                    if (copy) filesystem::copy_file(file, target, filesystem::copy_options::overwrite_existing);
+                }});
+            });
+            return Concurrency::ConcurrencyManager::run(std::move(tasks), workers, policy).ok();
+        }
+        catch (const exception& e) { log("Concurrent backup error: ", e.what()); return false; }
     }
 }

@@ -139,14 +139,36 @@
       <EnableSegmentHeap>true</EnableSegmentHeap>
     </Manifest>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="BackupManager.cpp" />
     <ClCompile Include="ConsoleApplication1.cpp" />
     <ClCompile Include="FileScanner.cpp" />
+    <ClCompile Include="src\application\Config.cpp" />
+    <ClCompile Include="src\application\Logger.cpp" />
+    <ClCompile Include="src\concurrency\ConcurrencyManager.cpp" />
+    <ClCompile Include="src\integrity\IntegrityManager.cpp" />
+    <ClCompile Include="src\metadata\HistoryManager.cpp" />
+    <ClCompile Include="src\recovery\RecoveryManager.cpp" />
+    <ClCompile Include="src\scheduling\SchedulingManager.cpp" />
+    <ClCompile Include="src\system\FileManager.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="BackupManager.h" />
     <ClInclude Include="FileScanner.h" />
+    <ClInclude Include="src\application\Config.h" />
+    <ClInclude Include="src\application\Logger.h" />
+    <ClInclude Include="src\concurrency\ConcurrencyManager.h" />
+    <ClInclude Include="src\concurrency\ThreadSafeQueue.h" />
+    <ClInclude Include="src\integrity\IntegrityManager.h" />
+    <ClInclude Include="src\metadata\HistoryManager.h" />
+    <ClInclude Include="src\recovery\RecoveryManager.h" />
+    <ClInclude Include="src\scheduling\SchedulingManager.h" />
+    <ClInclude Include="src\system\FileManager.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
