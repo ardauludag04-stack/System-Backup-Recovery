@@ -1,7 +1,6 @@
 #pragma once
 
 #include <filesystem>
-#include <mutex>
 #include <string>
 
 namespace Application
@@ -15,6 +14,5 @@ namespace Application
     private:
         void write(const char* level, const std::string& message);
         std::filesystem::path file_;
-        std::mutex mutex_;
     };
 }

@@ -5,10 +5,20 @@
 #include <fstream>
 #include <iostream>
 #include <iomanip>
+#include <mutex>
 #include <sstream>
 
 namespace Application
 {
+    namespace
+    {
+        std::mutex& loggerMutex()
+        {
+            static std::mutex mutex;
+            return mutex;
+        }
+    }
+
     Logger::Logger(std::filesystem::path file) : file_(std::move(file)) {}
 
     void Logger::info(const std::string& message) { write("INFO", message); }
@@ -16,7 +26,7 @@ namespace Application
 
     void Logger::write(const char* level, const std::string& message)
     {
-        std::lock_guard lock(mutex_);
+        std::lock_guard lock(loggerMutex());
         const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
         std::tm local{};
         localtime_s(&local, &now);

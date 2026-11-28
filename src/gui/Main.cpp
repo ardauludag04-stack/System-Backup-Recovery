@@ -48,12 +48,27 @@ namespace
     std::wstring fromLocalText(const std::string& value)
     {
         if (value.empty()) return {};
-        const int size = MultiByteToWideChar(CP_ACP, 0, value.c_str(), -1, nullptr, 0);
+        UINT codePage = CP_UTF8;
+        DWORD flags = MB_ERR_INVALID_CHARS;
+        int size = MultiByteToWideChar(codePage, flags, value.c_str(), -1, nullptr, 0);
+        if (size <= 0)
+        {
+            codePage = CP_ACP;
+            flags = 0;
+            size = MultiByteToWideChar(codePage, flags, value.c_str(), -1, nullptr, 0);
+        }
         if (size <= 0) return std::wstring(value.begin(), value.end());
         std::wstring result(static_cast<std::size_t>(size), L'\0');
-        MultiByteToWideChar(CP_ACP, 0, value.c_str(), -1, result.data(), size);
+        MultiByteToWideChar(codePage, flags, value.c_str(), -1, result.data(), size);
         result.pop_back();
         return result;
+    }
+
+    std::string pathToUtf8(const std::filesystem::path& path)
+    {
+        const auto encoded = path.u8string();
+        if (encoded.empty()) return {};
+        return {reinterpret_cast<const char*>(encoded.data()), encoded.size()};
     }
 
     HWND control(DWORD style, const wchar_t* cls, const wchar_t* label, int id,
@@ -201,8 +216,8 @@ namespace
                         { PostMessageW(mainWindow, WM_PROGRESS, done, total); }, &detail);
                     result->message = result->success ? action + L" completed." :
                         action + L" failed: " + fromLocalText(detail);
-                    try { History::RecordHistory({incremental ? "incremental" : "full", source.string(),
-                        destination.string(), result->success ? "Success" : "Failed"}, config.historyFile); }
+                    try { History::RecordHistory({incremental ? "incremental" : "full", pathToUtf8(source),
+                        pathToUtf8(destination), result->success ? "Success" : "Failed"}, config.historyFile); }
                     catch (const std::exception& error)
                     { result->message += L" History write failed: " + fromLocalText(error.what()); }
                 }
@@ -211,7 +226,7 @@ namespace
                     // The GUI keeps Source as the restore target and Destination as the backup folder.
                     result->success = Recovery::restoreBackup(destination, source);
                     result->message = result->success ? L"Restore completed." : L"Restore failed. Review source and destination.";
-                    try { History::RecordHistory({"restore", destination.string(), source.string(),
+                    try { History::RecordHistory({"restore", pathToUtf8(destination), pathToUtf8(source),
                         result->success ? "Success" : "Failed"}, config.historyFile); }
                     catch (const std::exception& error)
                     { result->message += L" History write failed: " + fromLocalText(error.what()); }
@@ -228,7 +243,7 @@ namespace
                     }
                     result->message = (result->success ? L"Integrity verified: " : L"Integrity issues found: ") +
                         std::to_wstring(matched) + L" matching, " + std::to_wstring(mismatched) + L" issue(s).";
-                    try { History::RecordHistory({"verify", source.string(), destination.string(),
+                    try { History::RecordHistory({"verify", pathToUtf8(source), pathToUtf8(destination),
                         result->success ? "Success" : "Failed"}, config.historyFile); }
                     catch (const std::exception& error)
                     { result->message += L" History write failed: " + fromLocalText(error.what()); }

@@ -5,7 +5,7 @@ A Windows desktop backup application developed for the COME 361 Operating System
 ## Requirements
 
 - Windows 10 or Windows 11, x64
-- Visual Studio 2022 or newer with **Desktop development with C++**, an MSVC toolset, and a Windows SDK
+- Visual Studio with **Desktop development with C++**, an MSVC C++20 toolset, and a Windows SDK
 - CMake 3.21 or newer
 - Ninja (included with the Visual Studio CMake components)
 - C++20 capable MSVC
@@ -34,13 +34,17 @@ The build creates:
 
 The root `CMakeLists.txt` is the canonical build. The historical `SystemBackupRecovery/CMakeLists.txt` forwards to the same root targets. The Visual Studio solution builds the CLI project; use the CMake preset or open the repository as a CMake folder in Visual Studio to build the GUI target.
 
+The checked-in Visual Studio project files currently request the v145 toolset (Visual Studio 2026). A Visual Studio 2022 installation can use the CMake/Ninja workflow when its installed MSVC toolset supports C++20; the `.vcxproj` workflow requires v145 unless those project files are retargeted.
+
+`BackupRecovery2/` is a historical, separate implementation and is not part of the maintained CMake or Visual Studio solution targets. It uses an older C++17 code path and hard-coded sample paths; do not use that copy for real backup or recovery operations.
+
 ## Desktop application
 
 Launch `SystemBackupRecoveryGUI.exe`. Choose the source and destination with **Browse...** or enter paths directly.
 
 - **Full backup** copies the selected source tree, including empty directories.
 - **Incremental** compares file contents with SHA-256 and updates changed files. It also updates changed last-write timestamps.
-- **Restore** treats Source as a backup folder and Destination as the restore folder. Restore merges files into the destination and preserves empty directories; it does not delete destination-only files.
+- **Restore** copies the backup in Destination into the restore target in Source. Restore merges files into Source and preserves empty directories; it does not delete files already in Source that are absent from the backup.
 - **Verify integrity** compares source files with the backup, reporting missing, modified, unreadable, and extra files.
 - **Scheduling** selects FCFS or Priority for concurrent backup tasks. The worker count can be set from 1 to 256.
 - **Backup history** lists recent full, incremental, restore, and verify operations. Use Refresh to reread persistent history.
@@ -97,7 +101,7 @@ The configuration keys are `source`, `backup`, `history`, `log`, `workers`, and 
 
 ## Verification
 
-The CTest suite contains 16 tests covering backup, incremental updates, restore, persistent history, SHA-256, queue shutdown/draining, producer-consumer behavior, both schedulers, scanning, configuration/logging, error handling, and edge/stress cases. Edge coverage includes empty folders, nested folders, a 4 MiB file, same-size content edits with unchanged timestamps, missing and extra files, invalid and overlapping paths, restore behavior, and repeated concurrent task batches.
+The CTest suite contains 19 tests covering backup, incremental updates, restore (including overwriting a modified source file), persistent history, SHA-256, queue shutdown/draining, producer-consumer behavior, both schedulers, scanning, configuration/logging, error handling, and edge/stress cases. Edge coverage includes empty folders, nested folders, a 4 MiB file, same-size content edits with unchanged timestamps, missing and extra files, case-only filename changes, denied source-file access, invalid and overlapping paths, restore behavior, and repeated concurrent task batches.
 
 Run the complete suite with `ctest --preset x64-debug`. Tests write fixtures under the system temporary directory and remove their own fixtures.
 

@@ -1,5 +1,8 @@
 #include "TestSuite.h"
 
+#define NOMINMAX
+#include <windows.h>
+
 #include "../BackupManager.h"
 #include "../FileScanner.h"
 #include "../src/concurrency/ConcurrencyManager.h"
@@ -18,6 +21,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <chrono>
+#include <thread>
 #include <vector>
 
 namespace Tests
@@ -54,7 +58,19 @@ namespace Tests
             const auto config = Application::Config::load(configFile);
             require(config.defaultSource == "source-dir" && config.defaultBackup == "backup-dir" && config.workerCount == 2, "Configuration loading failed");
             Application::Logger logger(root / "app.log"); logger.info("test info"); logger.error("test error");
+            std::vector<std::thread> logWriters;
+            for (int i = 0; i < 4; ++i)
+                logWriters.emplace_back([&, i]
+                {
+                    Application::Logger independentLogger(root / "app.log");
+                    for (int line = 0; line < 3; ++line)
+                        independentLogger.info("concurrent " + std::to_string(i) + ":" + std::to_string(line));
+                });
+            for (auto& writer : logWriters) writer.join();
             require(std::filesystem::file_size(root / "app.log") > 0, "Logger did not persist messages");
+            { std::ifstream log(root / "app.log"); std::size_t lines = 0; std::string line;
+                while (std::getline(log, line)) ++lines;
+                require(lines == 14, "Concurrent logger instances lost or interleaved log records"); }
             std::filesystem::remove_all(root);
         }
         void testQueue()
@@ -156,6 +172,47 @@ namespace Tests
                 "Restore reported success without matching the backup content");
             std::filesystem::remove_all(root);
         }
+        void testIntegrityCaseInsensitivePaths()
+        {
+            const auto root = uniqueTemp("integrity_case");
+            const auto source = root / "source", backup = root / "backup";
+            std::filesystem::create_directories(source);
+            std::filesystem::create_directories(backup);
+            { std::ofstream out(source / "Report.txt", std::ios::binary); out << "same content"; }
+            { std::ofstream out(backup / "report.txt", std::ios::binary); out << "same content"; }
+            const auto report = Integrity::IntegrityManager::verify(source, backup);
+            require(report.ok(), "Integrity check treated a Windows case-only filename difference as extra");
+            std::filesystem::remove_all(root);
+        }
+        void testDeniedSourceFile()
+        {
+            const auto root = uniqueTemp("access_denied");
+            const auto source = root / "source", backup = root / "backup";
+            std::filesystem::create_directories(source);
+            const auto lockedFile = source / "locked.bin";
+            { std::ofstream out(lockedFile, std::ios::binary); out << "cannot be read while exclusively locked"; }
+
+            struct HandleGuard
+            {
+                HANDLE value = INVALID_HANDLE_VALUE;
+                ~HandleGuard() { if (value != INVALID_HANDLE_VALUE) CloseHandle(value); }
+            } lock;
+            for (int attempt = 0; attempt < 10 && lock.value == INVALID_HANDLE_VALUE; ++attempt)
+            {
+                lock.value = CreateFileW(lockedFile.c_str(), GENERIC_READ, 0, nullptr,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (lock.value == INVALID_HANDLE_VALUE) Sleep(20);
+            }
+            require(lock.value != INVALID_HANDLE_VALUE, "Could not lock source file for access-denied test");
+
+            const bool result = Backup::BackupManager::createFullBackup(source, backup);
+            CloseHandle(lock.value);
+            lock.value = INVALID_HANDLE_VALUE;
+            require(!result, "Backup reported success after source file access was denied");
+            require(!std::filesystem::exists(backup / "locked.bin"),
+                "Failed copy left a completed destination file behind");
+            std::filesystem::remove_all(root);
+        }
         void testHistory()
         {
             const auto file = uniqueTemp("history");
@@ -252,6 +309,28 @@ namespace Tests
                 "History did not persist a timestamp across separate reads");
             require(afterRestart[0].source == input.source && afterRestart[0].destination == input.destination,
                 "History did not roundtrip escaped path characters");
+            require(History::ReadHistory(uniqueTemp("missing_history")).empty(),
+                "A missing history file should be treated as empty history");
+            bool unreadableHistoryRejected = false;
+            try { (void)History::ReadHistory(file.parent_path()); }
+            catch (const std::runtime_error&) { unreadableHistoryRejected = true; }
+            require(unreadableHistoryRejected, "An unreadable history path was silently treated as empty history");
+            std::vector<std::thread> writers;
+            for (int thread = 0; thread < 8; ++thread)
+                writers.emplace_back([&, thread]
+                {
+                    for (int record = 0; record < 16; ++record)
+                        History::RecordHistory({"concurrent", std::to_string(thread),
+                            std::to_string(record), "Success"}, file);
+                });
+            for (auto& writer : writers) writer.join();
+            const auto concurrentRecords = History::ReadHistory(file);
+            require(concurrentRecords.size() == 129,
+                "Concurrent history writers lost or interleaved records");
+            for (std::size_t i = 1; i < concurrentRecords.size(); ++i)
+                require(concurrentRecords[i].operation == "concurrent" &&
+                    concurrentRecords[i].status == "Success",
+                    "A concurrent history record was corrupted");
             const auto legacy = uniqueTemp("history_legacy");
             { std::ofstream out(legacy); out << "Backup\tC:\\old\\source\tD:\\old\\backup\tSuccess\n"; }
             const auto oldRecords = History::ReadHistory(legacy);
@@ -286,10 +365,12 @@ namespace Tests
                 "Relative runtime paths were not resolved against the configuration folder");
             require(config.schedulingPolicy == "fcfs", "Scheduling policy was not loaded case-insensitively");
             config.workerCount = 2;
+            config.defaultSource = std::filesystem::path(L"source-\u00FC-\u6F22\u5B57");
+            config.defaultBackup = std::filesystem::path(L"backup-\u00F6-\u6587\u4EF6");
             config.save();
             const auto reloaded = Application::Config::load(file);
             require(reloaded.workerCount == 2 && reloaded.defaultSource == config.defaultSource &&
-                reloaded.schedulingPolicy == "fcfs",
+                reloaded.defaultBackup == config.defaultBackup && reloaded.schedulingPolicy == "fcfs",
                 "Configuration did not persist across reload");
             std::filesystem::remove_all(root);
         }
@@ -335,6 +416,8 @@ namespace Tests
         run("Worker error handling", testWorkerErrors);
         run("Backup, restore and history", testBackupRestoreHistory);
         run("Restore overwrites modified source", testRestoreOverwritesModifiedSource);
+        run("Case-insensitive Windows integrity paths", testIntegrityCaseInsensitivePaths);
+        run("Denied source file access", testDeniedSourceFile);
         run("Incremental backup", testIncrementalBackup);
         run("SHA-256 content detection", testShaDetection);
         run("File scanner", testFileScanner);
@@ -356,6 +439,8 @@ namespace Tests
             else if (name == "incremental") testIncrementalBackup();
             else if (name == "restore") testRestore();
             else if (name == "restore_overwrite") testRestoreOverwritesModifiedSource();
+            else if (name == "integrity_case") testIntegrityCaseInsensitivePaths();
+            else if (name == "access_denied") testDeniedSourceFile();
             else if (name == "history") testHistory();
             else if (name == "sha256") testSha256();
             else if (name == "queue") testQueue();

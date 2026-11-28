@@ -24,7 +24,7 @@
     <ProjectGuid>{12509416-e748-42d3-81a8-8a184bf3debd}</ProjectGuid>
     <RootNamespace>ConsoleApplication1</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
-    <ProjectName>BackupFileScanner</ProjectName>
+    <ProjectName>SystemBackupRecovery</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">

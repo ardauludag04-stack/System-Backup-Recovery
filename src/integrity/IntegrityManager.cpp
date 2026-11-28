@@ -17,6 +17,15 @@ namespace Integrity
         struct AlgorithmHandle { BCRYPT_ALG_HANDLE value{}; ~AlgorithmHandle() { if (value) BCryptCloseAlgorithmProvider(value, 0); } };
         struct HashHandle { BCRYPT_HASH_HANDLE value{}; ~HashHandle() { if (value) BCryptDestroyHash(value); } };
         void check(NTSTATUS status, const char* action) { if (status < 0) throw std::runtime_error(action); }
+
+        bool sameRelativePath(const std::filesystem::path& left,
+            const std::filesystem::path& right)
+        {
+            const auto leftText = left.lexically_normal().native();
+            const auto rightText = right.lexically_normal().native();
+            return CompareStringOrdinal(leftText.data(), static_cast<int>(leftText.size()),
+                rightText.data(), static_cast<int>(rightText.size()), TRUE) == CSTR_EQUAL;
+        }
     }
 
     bool Report::ok() const
@@ -81,7 +90,8 @@ namespace Integrity
         {
             if (entry.is_symlink() || !entry.is_regular_file()) continue;
             const auto relative = std::filesystem::relative(entry.path(), backup);
-            if (std::find(sourceFiles.begin(), sourceFiles.end(), relative) != sourceFiles.end()) continue;
+            if (std::find_if(sourceFiles.begin(), sourceFiles.end(), [&](const auto& sourcePath)
+                { return sameRelativePath(sourcePath, relative); }) != sourceFiles.end()) continue;
             FileResult extra;
             extra.relativePath = relative;
             extra.status = FileStatus::Extra;

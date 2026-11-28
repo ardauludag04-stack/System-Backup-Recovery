@@ -382,4 +382,5 @@ compile_commands.json
 *.lib
 *.exp
 *.tlog/
+*.recipe
 
