@@ -4,12 +4,16 @@
 
 #include <filesystem>
 #include <cstddef>
+#include <functional>
+#include <string>
 #include "src/scheduling/SchedulingManager.h"
 
 using namespace std;
 
 namespace Backup
 {
+    using ProgressCallback = std::function<void(std::size_t completed, std::size_t total)>;
+
     class BackupManager
     {
     public:
@@ -28,7 +32,8 @@ namespace Backup
         );
         static bool createBackupConcurrent(const std::filesystem::path& source,
             const std::filesystem::path& destination, bool incremental,
-            std::size_t workers, Scheduling::Policy policy);
+            std::size_t workers, Scheduling::Policy policy,
+            ProgressCallback progress = {}, std::string* error = nullptr);
     };
 };
 

@@ -17,7 +17,7 @@ int main(int argc, char** argv)
     if (argc < 2)
     {
         std::cerr << "Usage: SystemBackupRecovery <full|incremental|full-priority|incremental-priority|restore|verify|scan|history> [source] [destination]\n";
-        std::cerr << "Defaults are read from config/app.conf where available.\n";
+        std::cerr << "Settings: " << config.configFile.string() << '\n';
         return 2;
     }
     try
@@ -30,7 +30,8 @@ int main(int argc, char** argv)
         {
             const auto records = History::ReadHistory(config.historyFile);
             for (const auto& record : records)
-                std::cout << record.operation << ": " << record.source << " -> " << record.destination << " [" << record.status << "]\n";
+                std::cout << record.timestamp << " " << record.operation << ": " << record.source
+                    << " -> " << record.destination << " [" << record.status << "]\n";
             return 0;
         }
         if (command == "full" || command == "incremental" || command == "full-priority" || command == "incremental-priority")
@@ -38,14 +39,24 @@ int main(int argc, char** argv)
             const bool incremental = command == "incremental" || command == "incremental-priority";
             const auto policy = command.ends_with("-priority") ? Scheduling::Policy::Priority : Scheduling::Policy::FCFS;
             success = Backup::BackupManager::createBackupConcurrent(source, destination, incremental, config.workerCount, policy);
-            History::RecordHistory({command, source.string(), destination.string(), success ? "Success" : "Failed"}, config.historyFile);
         }
         else if (command == "restore") success = Recovery::restoreBackup(source, destination);
         else if (command == "verify")
         {
             const auto report = Integrity::IntegrityManager::verify(source, destination);
             for (const auto& file : report.files)
-                std::cout << file.relativePath.string() << ": " << static_cast<int>(file.status) << '\n';
+            {
+                const char* label = "unreadable";
+                switch (file.status)
+                {
+                case Integrity::FileStatus::Match: label = "match"; break;
+                case Integrity::FileStatus::Missing: label = "missing"; break;
+                case Integrity::FileStatus::Modified: label = "modified"; break;
+                case Integrity::FileStatus::Unreadable: label = "unreadable"; break;
+                case Integrity::FileStatus::Extra: label = "extra"; break;
+                }
+                std::cout << file.relativePath.string() << ": " << label << '\n';
+            }
             success = report.ok();
         }
         else if (command == "scan")
@@ -54,9 +65,19 @@ int main(int argc, char** argv)
             return 0;
         }
         else { std::cerr << "Unknown command: " << command << '\n'; return 2; }
+        bool historyRecorded = true;
+        try
+        {
+            History::RecordHistory({command, source.string(), destination.string(), success ? "Success" : "Failed"}, config.historyFile);
+        }
+        catch (const std::exception& error)
+        {
+            historyRecorded = false;
+            logger.error(std::string("History write failed: ") + error.what());
+        }
         if (success) logger.info(command + " completed successfully");
         else logger.error(command + " failed");
-        return success ? 0 : 1;
+        return success && historyRecorded ? 0 : 1;
     }
     catch (const std::exception& error)
     {

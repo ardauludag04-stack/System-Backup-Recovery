@@ -27,6 +27,14 @@
     <ClCompile Include="BackupManager.cpp">
       <Filter>Backup</Filter>
     </ClCompile>
+    <ClCompile Include="src\application\Config.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\application\Logger.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\concurrency\ConcurrencyManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\integrity\IntegrityManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\metadata\HistoryManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\recovery\RecoveryManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\scheduling\SchedulingManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\system\FileManager.cpp"><Filter>Source Files</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="FileScanner.h">
@@ -35,5 +43,14 @@
     <ClInclude Include="BackupManager.h">
       <Filter>Backup</Filter>
     </ClInclude>
+    <ClInclude Include="src\application\Config.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\application\Logger.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\concurrency\ConcurrencyManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\concurrency\ThreadSafeQueue.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\integrity\IntegrityManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\metadata\HistoryManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\recovery\RecoveryManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\scheduling\SchedulingManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\system\FileManager.h"><Filter>Header Files</Filter></ClInclude>
   </ItemGroup>
 </Project>

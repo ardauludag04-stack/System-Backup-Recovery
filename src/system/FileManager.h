@@ -1,6 +1,13 @@
 #pragma once
-using namespace std;
+#include <filesystem>
 #include <string>
-using std::string;
 
-bool CopyFile(string source,string destination);
+namespace System
+{
+    bool pathsOverlap(const std::filesystem::path& left,
+        const std::filesystem::path& right);
+    void copyFileAtomically(const std::filesystem::path& source,
+        const std::filesystem::path& destination);
+}
+
+bool CopyFileContents(std::string source, std::string destination);

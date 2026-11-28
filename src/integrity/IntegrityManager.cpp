@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <bcrypt.h>
+#include <algorithm>
 #include <fstream>
 #include <iomanip>
 #include <memory>
@@ -55,11 +56,13 @@ namespace Integrity
         if (!std::filesystem::is_directory(source)) throw std::runtime_error("Source folder does not exist or is inaccessible");
         if (!std::filesystem::is_directory(backup)) throw std::runtime_error("Backup folder does not exist or is inaccessible");
         Report report;
+        std::vector<std::filesystem::path> sourceFiles;
         for (const auto& entry : std::filesystem::recursive_directory_iterator(source))
         {
-            if (!entry.is_regular_file()) continue;
+            if (entry.is_symlink() || !entry.is_regular_file()) continue;
             FileResult result;
             result.relativePath = std::filesystem::relative(entry.path(), source);
+            sourceFiles.push_back(result.relativePath);
             const auto backupFile = backup / result.relativePath;
             try
             {
@@ -73,6 +76,18 @@ namespace Integrity
             }
             catch (...) { result.status = FileStatus::Unreadable; }
             report.files.push_back(std::move(result));
+        }
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(backup))
+        {
+            if (entry.is_symlink() || !entry.is_regular_file()) continue;
+            const auto relative = std::filesystem::relative(entry.path(), backup);
+            if (std::find(sourceFiles.begin(), sourceFiles.end(), relative) != sourceFiles.end()) continue;
+            FileResult extra;
+            extra.relativePath = relative;
+            extra.status = FileStatus::Extra;
+            try { extra.backupHash = sha256(entry.path()); }
+            catch (...) { extra.status = FileStatus::Unreadable; }
+            report.files.push_back(std::move(extra));
         }
         return report;
     }

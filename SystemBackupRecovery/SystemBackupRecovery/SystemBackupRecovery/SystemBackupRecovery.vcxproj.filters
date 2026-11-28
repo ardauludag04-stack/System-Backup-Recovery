@@ -1,44 +1,33 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Üst Bilgi Dosyaları">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
-    </Filter>
-    <Filter Include="Kaynak Dosyaları">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
-    </Filter>
+    <Filter Include="Source Files"><UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier><Extensions>cpp;c;cc;cxx</Extensions></Filter>
+    <Filter Include="Header Files"><UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier><Extensions>h;hh;hpp;hxx</Extensions></Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="BackupManager.cpp">
-      <Filter>Kaynak Dosyaları</Filter>
-    </ClCompile>
-    <ClCompile Include="RecoveryManager.cpp">
-      <Filter>Kaynak Dosyaları</Filter>
-    </ClCompile>
-    <ClCompile Include="HistoryManager.cpp">
-      <Filter>Kaynak Dosyaları</Filter>
-    </ClCompile>
-    <ClCompile Include="FileManager.cpp">
-      <Filter>Kaynak Dosyaları</Filter>
-    </ClCompile>
-    <ClCompile Include="Main.cpp">
-      <Filter>Kaynak Dosyaları</Filter>
-    </ClCompile>
+    <ClCompile Include="..\..\..\BackupManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\ConsoleApplication1.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\FileScanner.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\src\application\Config.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\src\application\Logger.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\src\concurrency\ConcurrencyManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\src\integrity\IntegrityManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\src\metadata\HistoryManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\src\recovery\RecoveryManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\src\scheduling\SchedulingManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\..\..\src\system\FileManager.cpp"><Filter>Source Files</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="BackupManager.h">
-      <Filter>Üst Bilgi Dosyaları</Filter>
-    </ClInclude>
-    <ClInclude Include="RecoveryManager.h">
-      <Filter>Üst Bilgi Dosyaları</Filter>
-    </ClInclude>
-    <ClInclude Include="HistoryManager.h">
-      <Filter>Üst Bilgi Dosyaları</Filter>
-    </ClInclude>
-    <ClInclude Include="FileManager.h">
-      <Filter>Üst Bilgi Dosyaları</Filter>
-    </ClInclude>
+    <ClInclude Include="..\..\..\BackupManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\FileScanner.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\application\Config.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\application\Logger.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\concurrency\ConcurrencyManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\concurrency\ThreadSafeQueue.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\integrity\IntegrityManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\metadata\HistoryManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\recovery\RecoveryManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\scheduling\SchedulingManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\..\..\src\system\FileManager.h"><Filter>Header Files</Filter></ClInclude>
   </ItemGroup>
 </Project>

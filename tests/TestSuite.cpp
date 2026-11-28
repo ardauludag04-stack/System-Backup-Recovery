@@ -10,6 +10,7 @@
 #include "../src/metadata/HistoryManager.h"
 #include "../src/recovery/RecoveryManager.h"
 #include "../src/scheduling/SchedulingManager.h"
+#include "../src/system/FileManager.h"
 
 #include <atomic>
 #include <filesystem>
@@ -17,6 +18,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <chrono>
+#include <vector>
 
 namespace Tests
 {
@@ -134,6 +136,26 @@ namespace Tests
             { std::ifstream f(dst / "a"); std::string value; f >> value; require(value == "restored", "Restored content differs"); }
             std::filesystem::remove_all(root);
         }
+        void testRestoreOverwritesModifiedSource()
+        {
+            const auto root = uniqueTemp("restore_overwrite");
+            const auto source = root / "source";
+            const auto backup = root / "backup";
+            std::filesystem::create_directories(source);
+            std::filesystem::create_directories(backup);
+            { std::ofstream out(source / "report.txt", std::ios::binary); out << "RESTORE TEST - Version 3"; }
+            { std::ofstream out(backup / "report.txt", std::ios::binary); out << "Version 2"; }
+
+            require(Recovery::restoreBackup(backup, source), "Restore of modified source failed");
+            std::ifstream restored(source / "report.txt", std::ios::binary);
+            std::string content((std::istreambuf_iterator<char>(restored)), std::istreambuf_iterator<char>());
+            restored.close();
+            require(content == "Version 2", "Restore did not overwrite Source with the backup content");
+            require(Integrity::IntegrityManager::sha256(source / "report.txt") ==
+                Integrity::IntegrityManager::sha256(backup / "report.txt"),
+                "Restore reported success without matching the backup content");
+            std::filesystem::remove_all(root);
+        }
         void testHistory()
         {
             const auto file = uniqueTemp("history");
@@ -154,6 +176,139 @@ namespace Tests
             require(Backup::BackupManager::createBackupConcurrent(src, dst, true, 2, Scheduling::Policy::Priority), "Concurrent incremental backup failed");
             require(Integrity::IntegrityManager::verify(src, dst).ok(), "Concurrent incremental backup content mismatch");
             std::filesystem::remove_all(root);
+        }
+        void testEdgeCases()
+        {
+            const auto root = uniqueTemp("edge_cases");
+            const auto source = root / "source", backup = root / "backup", restored = root / "restored";
+            std::filesystem::create_directories(source / "nested" / "empty");
+            require(Backup::BackupManager::createFullBackup(source, backup), "Empty source folder backup failed");
+            require(std::filesystem::is_directory(backup / "nested" / "empty"),
+                "Full backup did not preserve an empty nested directory");
+            require(Integrity::IntegrityManager::verify(source, backup).ok(), "Empty backup did not verify");
+
+            const auto sample = source / "nested" / "sample.bin";
+            { std::ofstream out(sample, std::ios::binary); out << "AAAA"; }
+            require(Backup::BackupManager::createFullBackup(source, backup), "Nested full backup failed");
+            const auto originalTime = std::filesystem::last_write_time(sample);
+            { std::ofstream out(sample, std::ios::binary | std::ios::trunc); out << "BBBB"; }
+            std::filesystem::last_write_time(sample, originalTime);
+            std::filesystem::last_write_time(backup / "nested" / "sample.bin", originalTime);
+            std::atomic_size_t progressCount{0};
+            require(Backup::BackupManager::createBackupConcurrent(source, backup, true, 3,
+                Scheduling::Policy::FCFS, [&](std::size_t, std::size_t) { ++progressCount; }),
+                "Incremental backup missed a same-size edit with matching timestamps");
+            require(progressCount == 1, "Backup progress did not report each scanned file");
+            require(Integrity::IntegrityManager::verify(source, backup).ok(),
+                "Same-size incremental edit was not copied correctly");
+
+            std::vector<char> large(4 * 1024 * 1024);
+            for (std::size_t i = 0; i < large.size(); ++i) large[i] = static_cast<char>((i * 31) % 251);
+            { std::ofstream out(source / "large.dat", std::ios::binary); out.write(large.data(), static_cast<std::streamsize>(large.size())); }
+            require(Backup::BackupManager::createBackupConcurrent(source, backup, false, 4,
+                Scheduling::Policy::Priority), "Large-file concurrent backup failed");
+            require(std::filesystem::file_size(backup / "large.dat") == large.size(), "Large file was truncated in backup");
+            require(Recovery::restoreBackup(backup, restored), "Nested restore failed");
+            require(std::filesystem::is_directory(restored / "nested" / "empty"),
+                "Restore did not preserve an empty nested directory");
+            require(Integrity::IntegrityManager::verify(source, restored).ok(), "Restored tree differs from source");
+            const auto pairFull = root / "pair-full", pairIncremental = root / "pair-incremental";
+            require(Backup::BackupManager::createConcurrentBackups(source, pairFull, pairIncremental),
+                "Parallel full/incremental operations failed");
+            require(Integrity::IntegrityManager::verify(source, pairFull).ok() &&
+                Integrity::IntegrityManager::verify(source, pairIncremental).ok(),
+                "Parallel backup destinations did not both verify");
+
+            std::filesystem::remove(backup / "nested" / "sample.bin");
+            { std::ofstream extra(backup / "stale.bin"); extra << "stale"; }
+            const auto report = Integrity::IntegrityManager::verify(source, backup);
+            bool sawMissing = false, sawExtra = false;
+            for (const auto& file : report.files)
+            {
+                sawMissing |= file.relativePath == std::filesystem::path("nested/sample.bin") && file.status == Integrity::FileStatus::Missing;
+                sawExtra |= file.relativePath == std::filesystem::path("stale.bin") && file.status == Integrity::FileStatus::Extra;
+            }
+            require(sawMissing && sawExtra && !report.ok(),
+                (std::string("Integrity verification did not report missing and extra files (missing=") +
+                    (sawMissing ? "true" : "false") + ", extra=" + (sawExtra ? "true" : "false") + ")").c_str());
+            require(!Recovery::restoreBackup(backup, backup / "inside"), "Restore accepted overlapping backup and destination");
+            require(!Backup::BackupManager::createFullBackup(root / "missing", root / "bad-destination"),
+                "Backup accepted a missing source");
+            require(!Backup::BackupManager::createFullBackup(source, source / "inside"),
+                "Backup accepted a destination inside its source tree");
+            require(System::pathsOverlap(source, root / "SOURCE" / "inside"),
+                "Windows path comparison missed a case-insensitive overlap");
+            std::filesystem::remove_all(root);
+        }
+
+        void testHistoryPersistence()
+        {
+            const auto file = uniqueTemp("history_persistence");
+            const History::Record input{"backup", "source\twith-tab", "dest\\with-slash\nnext", "Success"};
+            History::RecordHistory(input, file);
+            const auto firstRead = History::ReadHistory(file);
+            const auto afterRestart = History::ReadHistory(file);
+            require(firstRead.size() == 1 && afterRestart.size() == 1 && afterRestart[0].timestamp.size() == 19,
+                "History did not persist a timestamp across separate reads");
+            require(afterRestart[0].source == input.source && afterRestart[0].destination == input.destination,
+                "History did not roundtrip escaped path characters");
+            const auto legacy = uniqueTemp("history_legacy");
+            { std::ofstream out(legacy); out << "Backup\tC:\\old\\source\tD:\\old\\backup\tSuccess\n"; }
+            const auto oldRecords = History::ReadHistory(legacy);
+            require(oldRecords.size() == 1 && oldRecords[0].source == "C:\\old\\source",
+                "Legacy TSV history damaged Windows path separators");
+            const auto version2 = uniqueTemp("history_v2");
+            { std::ofstream out(version2); out << "v2\tBackup\tC:\\old\\source\tD:\\old\\backup\tSuccess\n"; }
+            const auto version2Records = History::ReadHistory(version2);
+            require(version2Records.size() == 1 && version2Records[0].source == "C:\\old\\source",
+                "Version 2 escaped history was not read compatibly");
+            const auto arrowHistory = uniqueTemp("history_arrow_legacy");
+            { std::ofstream out(arrowHistory); out << "example.txt -> Backups/example_backup.txt\n"; }
+            const auto arrowRecords = History::ReadHistory(arrowHistory);
+            require(arrowRecords.size() == 1 && arrowRecords[0].operation == "Backup" &&
+                arrowRecords[0].destination == "Backups/example_backup.txt",
+                "Original arrow-style history was not read compatibly");
+            std::filesystem::remove(file);
+            std::filesystem::remove(legacy);
+            std::filesystem::remove(version2);
+            std::filesystem::remove(arrowHistory);
+        }
+
+        void testConfigRuntime()
+        {
+            const auto root = uniqueTemp("config_runtime");
+            std::filesystem::create_directories(root);
+            const auto file = root / "app.conf";
+            { std::ofstream out(file); out << " # comment\nworkers=7\nworkers=3junk\npolicy=FCFS\nhistory=history.tsv\nlog=logs/app.log\n"; }
+            auto config = Application::Config::load(file);
+            require(config.workerCount == 7, "Invalid worker setting overwrote the last valid value");
+            require(config.historyFile == root / "history.tsv" && config.logFile == root / "logs" / "app.log",
+                "Relative runtime paths were not resolved against the configuration folder");
+            require(config.schedulingPolicy == "fcfs", "Scheduling policy was not loaded case-insensitively");
+            config.workerCount = 2;
+            config.save();
+            const auto reloaded = Application::Config::load(file);
+            require(reloaded.workerCount == 2 && reloaded.defaultSource == config.defaultSource &&
+                reloaded.schedulingPolicy == "fcfs",
+                "Configuration did not persist across reload");
+            std::filesystem::remove_all(root);
+        }
+
+        void testConcurrentStress()
+        {
+            for (int pass = 0; pass < 8; ++pass)
+            {
+                std::atomic_int completed{0};
+                std::vector<Concurrency::Task> tasks;
+                for (int i = 0; i < 300; ++i)
+                    tasks.push_back({{static_cast<std::uint64_t>(i), i % 11}, [&completed] { ++completed; }});
+                const auto run = Concurrency::ConcurrencyManager::run(std::move(tasks), 8,
+                    pass % 2 ? Scheduling::Policy::Priority : Scheduling::Policy::FCFS);
+                require(run.ok() && run.completed == 300 && completed == 300,
+                    "Concurrent queue lost or duplicated a task under stress");
+            }
+            const auto empty = Concurrency::ConcurrencyManager::run({}, 4, Scheduling::Policy::FCFS);
+            require(empty.ok() && empty.completed == 0, "Empty worker run was not handled");
         }
         void testShaDetection()
         {
@@ -179,11 +334,16 @@ namespace Tests
         run("Priority scheduling", [] { auto r=Scheduling::order({{1,1},{2,5}}, Scheduling::Policy::Priority); require(r[0].sequence==2,"Priority ordering failed"); });
         run("Worker error handling", testWorkerErrors);
         run("Backup, restore and history", testBackupRestoreHistory);
+        run("Restore overwrites modified source", testRestoreOverwritesModifiedSource);
         run("Incremental backup", testIncrementalBackup);
         run("SHA-256 content detection", testShaDetection);
         run("File scanner", testFileScanner);
         run("Configuration and logger", testConfigurationAndLogger);
         run("Error handling", testWorkerErrors);
+        run("Edge cases", testEdgeCases);
+        run("History persistence", testHistoryPersistence);
+        run("Runtime configuration", testConfigRuntime);
+        run("Concurrent stress", testConcurrentStress);
         return failures;
     }
 
@@ -195,6 +355,7 @@ namespace Tests
             else if (name == "file_scanner") testFileScanner();
             else if (name == "incremental") testIncrementalBackup();
             else if (name == "restore") testRestore();
+            else if (name == "restore_overwrite") testRestoreOverwritesModifiedSource();
             else if (name == "history") testHistory();
             else if (name == "sha256") testSha256();
             else if (name == "queue") testQueue();
@@ -203,6 +364,10 @@ namespace Tests
             else if (name == "priority") { const auto r=Scheduling::order({{1,1},{2,5}}, Scheduling::Policy::Priority); require(r[0].sequence==2,"Priority ordering failed"); }
             else if (name == "configuration_logging") testConfigurationAndLogger();
             else if (name == "error_handling") testWorkerErrors();
+            else if (name == "edge_cases") testEdgeCases();
+            else if (name == "history_persistence") testHistoryPersistence();
+            else if (name == "config_runtime") testConfigRuntime();
+            else if (name == "concurrent_stress") testConcurrentStress();
             else throw std::runtime_error("Unknown test: " + name);
             output << "[PASS] " << name << '\n'; return 0;
         }

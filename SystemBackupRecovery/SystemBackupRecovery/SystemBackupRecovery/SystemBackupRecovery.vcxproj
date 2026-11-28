@@ -30,26 +30,26 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -77,6 +77,8 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\..\..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -91,6 +93,8 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\..\..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -105,6 +109,8 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\..\..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -119,6 +125,8 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\..\..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -128,17 +136,30 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="BackupManager.cpp" />
-    <ClCompile Include="FileManager.cpp" />
-    <ClCompile Include="HistoryManager.cpp" />
-    <ClCompile Include="Main.cpp" />
-    <ClCompile Include="RecoveryManager.cpp" />
+    <ClCompile Include="..\..\..\BackupManager.cpp" />
+    <ClCompile Include="..\..\..\ConsoleApplication1.cpp" />
+    <ClCompile Include="..\..\..\FileScanner.cpp" />
+    <ClCompile Include="..\..\..\src\application\Config.cpp" />
+    <ClCompile Include="..\..\..\src\application\Logger.cpp" />
+    <ClCompile Include="..\..\..\src\concurrency\ConcurrencyManager.cpp" />
+    <ClCompile Include="..\..\..\src\integrity\IntegrityManager.cpp" />
+    <ClCompile Include="..\..\..\src\metadata\HistoryManager.cpp" />
+    <ClCompile Include="..\..\..\src\recovery\RecoveryManager.cpp" />
+    <ClCompile Include="..\..\..\src\scheduling\SchedulingManager.cpp" />
+    <ClCompile Include="..\..\..\src\system\FileManager.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="BackupManager.h" />
-    <ClInclude Include="FileManager.h" />
-    <ClInclude Include="RecoveryManager.h" />
-    <ClInclude Include="HistoryManager.h" />
+    <ClInclude Include="..\..\..\BackupManager.h" />
+    <ClInclude Include="..\..\..\FileScanner.h" />
+    <ClInclude Include="..\..\..\src\application\Config.h" />
+    <ClInclude Include="..\..\..\src\application\Logger.h" />
+    <ClInclude Include="..\..\..\src\concurrency\ConcurrencyManager.h" />
+    <ClInclude Include="..\..\..\src\concurrency\ThreadSafeQueue.h" />
+    <ClInclude Include="..\..\..\src\integrity\IntegrityManager.h" />
+    <ClInclude Include="..\..\..\src\metadata\HistoryManager.h" />
+    <ClInclude Include="..\..\..\src\recovery\RecoveryManager.h" />
+    <ClInclude Include="..\..\..\src\scheduling\SchedulingManager.h" />
+    <ClInclude Include="..\..\..\src\system\FileManager.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

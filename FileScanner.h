@@ -16,6 +16,10 @@ namespace Backup
             const filesystem::path& source,
             const function<void(const filesystem::path&)>& callback
         );
+        static void scanDirectories(
+            const filesystem::path& source,
+            const function<void(const filesystem::path&)>& callback
+        );
     };
 }
 

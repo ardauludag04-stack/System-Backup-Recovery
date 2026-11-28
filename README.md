@@ -1,56 +1,111 @@
 # System Backup & Recovery
 
-A C++ project for the COME 361 – Operating Systems course. The goal is to build a simple tool for creating backups, restoring files, and keeping a record of backup operations.
+A Windows desktop backup application developed for the COME 361 Operating Systems project. The existing C++20 modules provide the backup, restore, SHA-256 verification, history, scanning, and producer-consumer scheduling. The project builds both a native Windows GUI and a command-line interface from the same core library.
 
-## Project Objectives
+## Requirements
 
-- Copy selected files or folders to a backup location.
-- Support full and incremental backup workflows.
-- Restore data from a backup.
-- Keep a history of backup operations.
-- Practice operating-systems concepts and modular C++ development.
+- Windows 10 or Windows 11, x64
+- Visual Studio 2022 or newer with **Desktop development with C++**, an MSVC toolset, and a Windows SDK
+- CMake 3.21 or newer
+- Ninja (included with the Visual Studio CMake components)
+- C++20 capable MSVC
 
-## Technologies
+The application uses the Windows CNG/Bcrypt API for SHA-256 and the Windows SDK for its native GUI. It does not require Qt or any separately downloaded GUI framework.
 
-- **Language:** C++
-- **IDE / build environment:** Microsoft Visual Studio
-- **C++ standard:** C++20 is configured in the CMake project
-- **Version control:** Git and GitHub
+## Fresh clone build
 
-## Main Modules
+Open **Developer PowerShell for Visual Studio** (or a Visual Studio Developer Command Prompt), clone the repository, and run these commands from the repository root:
 
-The repository contains modules and project files for the following responsibilities:
+```powershell
+git clone <repository-url> SystemBackupRecovery
+cd SystemBackupRecovery
+cmake --preset x64-debug
+cmake --build --preset x64-debug
+ctest --preset x64-debug
+```
 
-- **Backup Manager:** coordinates full and incremental backup operations.
-- **File Manager:** handles file-copy operations.
-- **Recovery Manager:** restores data from a backup.
-- **History Manager:** records and displays backup history.
-- **Main program:** provides a console menu for accessing available operations.
+The preset selects Ninja, x64, and Debug. Starting in the Visual Studio Developer environment makes the selected MSVC compiler, linker, SDK, and Ninja available to CMake. No compiler path or machine-specific directory is stored in the project.
 
-Some parts of the project are still being integrated. The exact features available depend on which project configuration is built.
+The build creates:
 
-## How to Open, Build, and Run
+- `out/build/x64-debug/SystemBackupRecoveryGUI.exe` — desktop application
+- `out/build/x64-debug/SystemBackupRecovery.exe` — CLI
+- `out/build/x64-debug/SystemBackupRecoveryTests.exe` — test runner
 
-### Using Microsoft Visual Studio
+The root `CMakeLists.txt` is the canonical build. The historical `SystemBackupRecovery/CMakeLists.txt` forwards to the same root targets. The Visual Studio solution builds the CLI project; use the CMake preset or open the repository as a CMake folder in Visual Studio to build the GUI target.
 
-1. Clone or download this repository.
-2. Open the solution file:
-   `SystemBackupRecovery/SystemBackupRecovery/SystemBackupRecovery.sln`
-3. In Visual Studio, select the **x64** platform and the **Debug** configuration.
-4. Select **Build > Build Solution** (or press `Ctrl+Shift+B`).
-5. If the build succeeds, run the program with **Debug > Start Without Debugging** (or press `Ctrl+F5`).
+## Desktop application
 
-> **Note:** The project is under active development. If Visual Studio reports missing source files or build errors, check that all source files are present and that the project file paths match the repository structure.
+Launch `SystemBackupRecoveryGUI.exe`. Choose the source and destination with **Browse...** or enter paths directly.
 
-## Current Development Status
+- **Full backup** copies the selected source tree, including empty directories.
+- **Incremental** compares file contents with SHA-256 and updates changed files. It also updates changed last-write timestamps.
+- **Restore** treats Source as a backup folder and Destination as the restore folder. Restore merges files into the destination and preserves empty directories; it does not delete destination-only files.
+- **Verify integrity** compares source files with the backup, reporting missing, modified, unreadable, and extra files.
+- **Scheduling** selects FCFS or Priority for concurrent backup tasks. The worker count can be set from 1 to 256.
+- **Backup history** lists recent full, incremental, restore, and verify operations. Use Refresh to reread persistent history.
+- The progress bar reports backup task progress. Operation status and failures appear below it.
+- **Save settings** stores source, destination, scheduling policy, and worker count for the current Windows user.
 
-The repository includes initial backup, recovery, and history-related code. Integration, testing, and documentation are ongoing. Features should be considered complete only after they have been built and tested successfully.
+## Command-line usage
 
-## Team Work
+The CLI uses the same core modules as the GUI:
 
-Team members are developing and integrating separate modules. Module ownership and the next milestone should be agreed upon by the team and recorded before each project meeting.
+```text
+SystemBackupRecovery full <source-folder> <backup-folder>
+SystemBackupRecovery incremental <source-folder> <backup-folder>
+SystemBackupRecovery full-priority <source-folder> <backup-folder>
+SystemBackupRecovery incremental-priority <source-folder> <backup-folder>
+SystemBackupRecovery restore <backup-folder> <destination-folder>
+SystemBackupRecovery verify <source-folder> <backup-folder>
+SystemBackupRecovery scan <source-folder>
+SystemBackupRecovery history
+```
 
-## Course
+If a source or destination argument is omitted, the CLI uses the saved defaults when available. Paths with spaces should be quoted.
 
-**Course:** COME 361 – Operating Systems  
-**Project:** System Backup & Recovery
+## Configuration and data
+
+Per-user settings are stored at `%APPDATA%\SystemBackupRecovery\app.conf` (falling back to `%LOCALAPPDATA%` if needed). History and logs default beside that file in `backup_history.tsv` and `logs\application.log`. Relative `history` and `log` values in a configuration file are resolved relative to that file, so the program does not depend on the current working directory or the developer's checkout path.
+
+The configuration keys are `source`, `backup`, `history`, `log`, `workers`, and `policy` (`fcfs` or `priority`). The GUI saves settings to the per-user configuration file. The history reader accepts both the older project history format and escaped version 2 records.
+
+## Architecture
+
+| Module | Responsibility |
+| --- | --- |
+| `BackupManager` | Scans the source, builds scheduled work, runs full/incremental backup tasks, reports progress, and rejects overlapping source/destination paths. |
+| `FileScanner` | Enumerates regular files and directories; symbolic links are skipped to avoid copying outside the chosen tree. |
+| `ConcurrencyManager` / `ThreadSafeQueue` | Producer-consumer task queue, worker threads, task completion counts, and isolated worker errors. |
+| `SchedulingManager` | Stable FCFS and descending-priority ordering before work is queued. |
+| `FileManager` | Copies to a same-directory temporary file and atomically replaces the destination; preserves last-write time. |
+| `RecoveryManager` | Restores files and empty directories while preventing source/destination overlap. |
+| `IntegrityManager` | Streams SHA-256 through Windows CNG and reports matching, missing, modified, unreadable, and extra files. |
+| `HistoryManager` | Appends persistent escaped records and reads legacy project history. |
+| `Config` / `Logger` | Per-user configuration, path resolution, settings persistence, and timestamped logs. |
+| `src/gui/Main.cpp` | Native Win32 dashboard that invokes the same backup, restore, integrity, history, and configuration modules. |
+
+## Operating-system concepts demonstrated
+
+- Producer-consumer coordination with a condition-variable-backed synchronized queue
+- Worker threads, mutexes, atomics, thread joining, and exception isolation
+- FCFS and Priority scheduling of backup jobs
+- Recursive filesystem traversal and metadata handling
+- Atomic file replacement and safe source/destination validation
+- Persistent application state and structured error logging
+- Cryptographic hashing for end-to-end content verification
+
+## Verification
+
+The CTest suite contains 16 tests covering backup, incremental updates, restore, persistent history, SHA-256, queue shutdown/draining, producer-consumer behavior, both schedulers, scanning, configuration/logging, error handling, and edge/stress cases. Edge coverage includes empty folders, nested folders, a 4 MiB file, same-size content edits with unchanged timestamps, missing and extra files, invalid and overlapping paths, restore behavior, and repeated concurrent task batches.
+
+Run the complete suite with `ctest --preset x64-debug`. Tests write fixtures under the system temporary directory and remove their own fixtures.
+
+## Known limitations
+
+- Backups are uncompressed and unencrypted; they do not create historical snapshots or retain old versions of overwritten files.
+- A full backup updates files present in the source but intentionally leaves destination-only files in place. Verify reports these as extra; restore is a merge and also leaves destination-only files untouched.
+- Verification compares file contents, not empty-directory-only differences.
+- Symbolic links are skipped. ACLs, alternate data streams, and other Windows-specific metadata are not copied; last-write timestamps are preserved.
+- A GUI window is built as part of CMake. The CTest suite verifies the modules it calls; it does not automate Windows control interactions.
+- The current storage backend is local filesystem only. There is no scheduling service, cloud target, encryption, compression, or retention policy.
