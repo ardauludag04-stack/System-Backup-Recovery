@@ -1,15 +1,40 @@
-﻿# CMakeList.txt: Üst düzey CMake proje dosyası, genel yapılandırma gerçekleştirin
-# ve alt projeleri buraya ekleyin.
-#
-cmake_minimum_required (VERSION 3.10)
+cmake_minimum_required(VERSION 3.20)
+project(SystemBackupRecovery LANGUAGES CXX)
 
-# Destekleniyorsa MSVC derleyicileri için Çalışırken Yeniden Yükleme aracını etkinleştirin.
-if (POLICY CMP0141)
-  cmake_policy(SET CMP0141 NEW)
-  set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<IF:$<AND:$<C_COMPILER_ID:MSVC>,$<CXX_COMPILER_ID:MSVC>>,$<$<CONFIG:Debug,RelWithDebInfo>:EditAndContinue>,$<$<CONFIG:Debug,RelWithDebInfo>:ProgramDatabase>>")
+set(SBR_CORE_SOURCES
+    BackupManager.cpp
+    FileScanner.cpp
+    src/application/Config.cpp
+    src/application/Logger.cpp
+    src/concurrency/ConcurrencyManager.cpp
+    src/integrity/IntegrityManager.cpp
+    src/metadata/HistoryManager.cpp
+    src/recovery/RecoveryManager.cpp
+    src/scheduling/SchedulingManager.cpp
+    src/system/FileManager.cpp
+)
+
+add_library(SystemBackupRecoveryCore STATIC ${SBR_CORE_SOURCES})
+target_include_directories(SystemBackupRecoveryCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(SystemBackupRecoveryCore PUBLIC cxx_std_20)
+if(WIN32)
+    target_link_libraries(SystemBackupRecoveryCore PUBLIC bcrypt)
+else()
+    message(FATAL_ERROR "SystemBackupRecovery requires Windows CNG (bcrypt)")
 endif()
 
-project ("SystemBackupRecovery")
+add_executable(SystemBackupRecovery ConsoleApplication1.cpp)
+target_link_libraries(SystemBackupRecovery PRIVATE SystemBackupRecoveryCore)
 
-# Alt projeleri ekleyin.
-add_subdirectory ("SystemBackupRecovery")
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(SystemBackupRecoveryTests tests/TestSuite.cpp tests/TestMain.cpp)
+    target_link_libraries(SystemBackupRecoveryTests PRIVATE SystemBackupRecoveryCore)
+    foreach(test_name IN ITEMS backup incremental restore history sha256 queue producer_consumer fcfs priority file_scanner configuration_logging error_handling)
+        add_test(NAME ${test_name} COMMAND SystemBackupRecoveryTests ${test_name})
+    endforeach()
+    set_tests_properties(backup incremental restore history sha256 queue producer_consumer fcfs priority file_scanner configuration_logging error_handling
+        PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+endif()
+
+set_target_properties(SystemBackupRecovery SystemBackupRecoveryCore PROPERTIES CXX_EXTENSIONS OFF)
