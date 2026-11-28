@@ -10,7 +10,17 @@
 #include <iostream>
 #include <string>
 
-int main(int argc, char** argv)
+namespace
+{
+    std::string pathToUtf8(const std::filesystem::path& path)
+    {
+        const auto encoded = path.u8string();
+        if (encoded.empty()) return {};
+        return {reinterpret_cast<const char*>(encoded.data()), encoded.size()};
+    }
+}
+
+int wmain(int argc, wchar_t** argv)
 {
     const auto config = Application::Config::load();
     Application::Logger logger(config.logFile);
@@ -22,11 +32,18 @@ int main(int argc, char** argv)
     }
     try
     {
-        const std::string command = argv[1];
-        const std::filesystem::path source = argc > 2 ? argv[2] : config.defaultSource;
-        const std::filesystem::path destination = argc > 3 ? argv[3] : config.defaultBackup;
+        const std::wstring wideCommand = argv[1];
+        std::string command;
+        command.reserve(wideCommand.size());
+        for (const wchar_t character : wideCommand)
+        {
+            if (character > 0x7f) { command = "?"; break; }
+            command.push_back(static_cast<char>(character));
+        }
+        const std::filesystem::path source = argc > 2 ? std::filesystem::path(argv[2]) : config.defaultSource;
+        const std::filesystem::path destination = argc > 3 ? std::filesystem::path(argv[3]) : config.defaultBackup;
         bool success = false;
-        if (command == "history")
+        if (wideCommand == L"history")
         {
             const auto records = History::ReadHistory(config.historyFile);
             for (const auto& record : records)
@@ -34,14 +51,14 @@ int main(int argc, char** argv)
                     << " -> " << record.destination << " [" << record.status << "]\n";
             return 0;
         }
-        if (command == "full" || command == "incremental" || command == "full-priority" || command == "incremental-priority")
+        if (wideCommand == L"full" || wideCommand == L"incremental" || wideCommand == L"full-priority" || wideCommand == L"incremental-priority")
         {
-            const bool incremental = command == "incremental" || command == "incremental-priority";
-            const auto policy = command.ends_with("-priority") ? Scheduling::Policy::Priority : Scheduling::Policy::FCFS;
+            const bool incremental = wideCommand == L"incremental" || wideCommand == L"incremental-priority";
+            const auto policy = wideCommand.ends_with(L"-priority") ? Scheduling::Policy::Priority : Scheduling::Policy::FCFS;
             success = Backup::BackupManager::createBackupConcurrent(source, destination, incremental, config.workerCount, policy);
         }
-        else if (command == "restore") success = Recovery::restoreBackup(source, destination);
-        else if (command == "verify")
+        else if (wideCommand == L"restore") success = Recovery::restoreBackup(source, destination);
+        else if (wideCommand == L"verify")
         {
             const auto report = Integrity::IntegrityManager::verify(source, destination);
             for (const auto& file : report.files)
@@ -59,7 +76,7 @@ int main(int argc, char** argv)
             }
             success = report.ok();
         }
-        else if (command == "scan")
+        else if (wideCommand == L"scan")
         {
             Backup::FileScanner::scan(source, [](const auto& file) { std::cout << file.string() << '\n'; });
             return 0;
@@ -68,7 +85,7 @@ int main(int argc, char** argv)
         bool historyRecorded = true;
         try
         {
-            History::RecordHistory({command, source.string(), destination.string(), success ? "Success" : "Failed"}, config.historyFile);
+            History::RecordHistory({command, pathToUtf8(source), pathToUtf8(destination), success ? "Success" : "Failed"}, config.historyFile);
         }
         catch (const std::exception& error)
         {

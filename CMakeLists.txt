@@ -48,10 +48,10 @@ if(BUILD_TESTING)
     if(MSVC)
         target_compile_options(SystemBackupRecoveryTests PRIVATE /EHsc)
     endif()
-    foreach(test_name IN ITEMS backup incremental restore restore_overwrite history sha256 queue producer_consumer fcfs priority file_scanner configuration_logging error_handling edge_cases history_persistence config_runtime concurrent_stress)
+    foreach(test_name IN ITEMS backup incremental restore restore_overwrite integrity_case access_denied history sha256 queue producer_consumer fcfs priority file_scanner configuration_logging error_handling edge_cases history_persistence config_runtime concurrent_stress)
         add_test(NAME ${test_name} COMMAND SystemBackupRecoveryTests ${test_name})
     endforeach()
-    set_tests_properties(backup incremental restore restore_overwrite history sha256 queue producer_consumer fcfs priority file_scanner configuration_logging error_handling edge_cases history_persistence config_runtime concurrent_stress
+    set_tests_properties(backup incremental restore restore_overwrite integrity_case access_denied history sha256 queue producer_consumer fcfs priority file_scanner configuration_logging error_handling edge_cases history_persistence config_runtime concurrent_stress
         PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 endif()
 

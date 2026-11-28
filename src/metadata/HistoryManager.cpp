@@ -4,6 +4,7 @@
 #include <ctime>
 #include <iomanip>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 #include <stdexcept>
 
@@ -11,6 +12,12 @@ namespace History
 {
     namespace
     {
+        std::mutex& historyMutex()
+        {
+            static std::mutex mutex;
+            return mutex;
+        }
+
         std::string escapeField(const std::string& value)
         {
             std::string escaped;
@@ -65,6 +72,7 @@ namespace History
 
     void RecordHistory(const Record& record, const std::filesystem::path& path)
     {
+        std::lock_guard lock(historyMutex());
         if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
         std::ofstream out(path, std::ios::app);
         if (!out) throw std::runtime_error("Cannot open history file: " + path.string());
@@ -78,8 +86,17 @@ namespace History
 
     std::vector<Record> ReadHistory(const std::filesystem::path& path)
     {
+        std::lock_guard lock(historyMutex());
         std::vector<Record> records;
         std::ifstream in(path);
+        if (!in)
+        {
+            std::error_code error;
+            const bool exists = std::filesystem::exists(path, error);
+            if (error || exists)
+                throw std::runtime_error("Cannot read history file: " + path.string());
+            return records;
+        }
         std::string line;
         while (std::getline(in, line))
         {
@@ -124,6 +141,7 @@ namespace History
             }
             records.push_back(std::move(record));
         }
+        if (!in.eof()) throw std::runtime_error("Error while reading history file: " + path.string());
         return records;
     }
 }
